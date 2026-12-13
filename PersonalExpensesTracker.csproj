@@ -7,4 +7,20 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Compile Remove="PersonalExpensesBusinessLogic\**" />
+    <Compile Remove="PersonalExpensesDataLayer\**" />
+    <Compile Remove="ExpenseTrackerUI\**" />
+    <EmbeddedResource Remove="PersonalExpensesBusinessLogic\**" />
+    <EmbeddedResource Remove="PersonalExpensesDataLayer\**" />
+    <EmbeddedResource Remove="ExpenseTrackerUI\**" />
+    <None Remove="PersonalExpensesBusinessLogic\**" />
+    <None Remove="PersonalExpensesDataLayer\**" />
+    <None Remove="ExpenseTrackerUI\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="PersonalExpensesBusinessLogic\PersonalExpensesBusinessLogic.csproj" />
+  </ItemGroup>
+
 </Project>

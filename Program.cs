@@ -1,141 +1,149 @@
 ﻿using System;
-namespace PersonalExpensesTracker
+
+namespace InteractiveExpenseTracker
 {
     internal class Program
     {
         static void Main(string[] args)
-
         {
-            Console.WriteLine("Personal Expenses Tracker\n");
+            var repository = new ExpenseRepository();
+            var manager = new ExpenseManager(repository);
 
-            Console.WriteLine("Enter 1 - for Weekly Expenses");
-            Console.WriteLine("Enter 2 - for Monthly Expenses");
-            Console.WriteLine("Enter 3 - for Yearly Expenses");
-            Console.WriteLine("x - to Exit \n");
+            Console.WriteLine("=========================================");
+            Console.WriteLine("      INTERACTIVE EXPENSE TRACKER        ");
+            Console.WriteLine("=========================================");
 
-            Console.Write("Input the number to see your Expenses: ");
-
-            string weeklyCode, monthlyCode, yearlyCode;
-            string checkExpenses = Console.ReadLine();
-
-            while (checkExpenses != "x")
+            if (!manager.HasBudget)
             {
-                if (checkExpenses == "1")
+                while (true)
                 {
-                    Console.WriteLine("Choose Expenses You Want To See \n");
-                    Console.WriteLine("Type 1 - Utilities and Bills");
-                    Console.WriteLine("Type 2 - Groceries and Foods");
-                    Console.WriteLine("Type 3 - Entertaiment");
-                    Console.WriteLine("Type 0 - Back to main menu \n");
-
-                    Console.Write("Input Option: ");
-                    int weeklyInput = Convert.ToInt16(Console.ReadLine());
-
-                    switch (weeklyInput)
+                    Console.Write("Enter your total budget (PHP): ");
+                    if (double.TryParse(Console.ReadLine(), out double budgetInput) &&
+                        manager.TrySetBudget(budgetInput, out string budgetError))
                     {
-                        case 1:
-                            Console.WriteLine("1ST week Utilities and Bills Expenses: PHP 670.33");
-                            Console.WriteLine("2ND week Utilities and Bills Expenses: PHP 705.42 \n");
-                            break;
-                        case 2:
-                            Console.WriteLine("1ST week Groceries and Foods Expenses: PHP 565 ");
-                            Console.WriteLine("2ND week Groceries and Foods Expenses: PHP 786 \n");
-                            break;
-                        case 3:
-                            Console.WriteLine("1ST week Entertaiment Expenses: PHP 300");
-                            Console.WriteLine("2ND week Entertaiment Expenses: PHP 300 \n");
-                            break;
-                        case 0:
-                            Console.WriteLine("Going back to menu... \n");
-                            break;
-                        default:
-                            Console.WriteLine("Invalid option. Going back to menu... \n");
-                            break;
+                        break;
                     }
+                    Console.WriteLine("Invalid amount. Please enter a positive number.\n");
                 }
-
-                else if (checkExpenses == "2")
-                {
-                    Console.WriteLine("Choose Expenses You Want To See \n");
-                    Console.WriteLine("Type 1 - Utilities and Bills");
-                    Console.WriteLine("Type 2 - Groceries and Foods");
-                    Console.WriteLine("Type 3 - Entertaiment");
-                    Console.WriteLine("Type 0 - Back to main menu \n");
-
-                    Console.Write("Input Option: ");
-                    int monthlyInput = Convert.ToInt16(Console.ReadLine());
-
-                    switch (monthlyInput)
-                    {
-                        case 1:
-                            Console.WriteLine("1ST month Utilities and Bills Expenses: PHP 2681.33");
-                            Console.WriteLine("2ND month Utilities and Bills Expenses: PHP 2821.68 \n");
-                            break;
-                        case 2:
-                            Console.WriteLine("1ST month Groceries and Foods Expenses: PHP 2260");
-                            Console.WriteLine("2ND month Groceries and Foods Expenses: PHP 3144 \n");
-                            break;
-                        case 3:
-                            Console.WriteLine("1ST month Entertaiment Expenses: PHP 1200");
-                            Console.WriteLine("2ND month Entertaiment Expenses: PHP 1200 \n");
-                            break;
-                        case 0:
-                            Console.WriteLine("Going back to main menu... \n");
-                            break;
-                        default:
-                            Console.WriteLine("Invalid option. Going back to menu... \n");
-                            break;
-                    }
-                }
-
-                else if (checkExpenses == "3")
-                {
-                    Console.WriteLine("Choose Expenses You Want To See \n");
-                    Console.WriteLine("Type 1 - Utilities and Bills");
-                    Console.WriteLine("Type 2 - Groceries and Foods");
-                    Console.WriteLine("Type 3 - Entertaiment");
-                    Console.WriteLine("Type 0 - Back to main menu \n");
-
-                    Console.Write("Enter Option: ");
-                    int yearlyInput = Convert.ToInt16(Console.ReadLine());
-
-                    switch (yearlyInput)
-                    {
-                        case 1:
-                            Console.WriteLine("1ST month Utilities and Bills Expenses: PHP 32175.96");
-                            Console.WriteLine("2ND month Utilities and Bills Expenses: PHP 33860.16 \n");
-                            break;
-                        case 2:
-                            Console.WriteLine("1ST month Groceries and Foods Expenses: PHP 27120");
-                            Console.WriteLine("2ND month Groceries and Foods Expenses: PHP 37728 \n");
-                            break;
-                        case 3:
-                            Console.WriteLine("1ST month Entertaiment Expenses: PHP 14400");
-                            Console.WriteLine("2ND month Entertaiment Expenses: PHP 14400 \n");
-                            break;
-                        case 0:
-                            Console.WriteLine("Going back to main menu... \n");
-                            break;
-                        default:
-                            Console.WriteLine("Invalid option. Going back to main menu... \n");
-                            break;
-                    }
-                }
-                else
-                {
-                    Console.WriteLine("Invalid Option. Please try again. \n");
-                }
-
-                Console.WriteLine("Enter 1 - for Weekly Expenses");
-                Console.WriteLine("Enter 2 - for Monthly Expenses");
-                Console.WriteLine("Enter 3 - for Yearly Expenses");
-                Console.WriteLine("x - to Exit \n");
-
-                Console.Write("Input Option: ");
-                checkExpenses = Console.ReadLine();
             }
 
-            Console.WriteLine("Goodbye!");
+            while (true)
+            {
+                Console.Clear();
+                double totalSpent = manager.CalculateTotalSpent();
+                double remaining = manager.CalculateRemaining();
+
+                Console.WriteLine("=========================================");
+                Console.WriteLine($" Budget: PHP {manager.Budget:N2} | Remaining: PHP {remaining:N2}");
+                Console.WriteLine("=========================================");
+                Console.WriteLine("1 - Add New Expense");
+                Console.WriteLine("2 - View All Expenses");
+                Console.WriteLine("3 - View Summary by Category");
+                Console.WriteLine("x - Exit");
+                Console.Write("\nChoose an option: ");
+
+                string? choice = Console.ReadLine()?.Trim().ToLower();
+
+                if (choice == "x")
+                {
+                    Console.WriteLine("\nGoodbye! Keep saving!");
+                    break;
+                }
+
+                switch (choice)
+                {
+                    case "1":
+                        AddExpense(manager);
+                        break;
+                    case "2":
+                        ViewAllExpenses(manager, totalSpent);
+                        break;
+                    case "3":
+                        ViewCategorySummary(manager);
+                        break;
+                    default:
+                        Console.WriteLine("\nInvalid choice. Press Enter to try again.");
+                        Console.ReadLine();
+                        break;
+                }
+            }
+        }
+
+        static void AddExpense(ExpenseManager manager)
+        {
+            Console.WriteLine("\n--- ADD NEW EXPENSE ---");
+            Console.Write("What did you buy? (e.g., Lunch, Electric Bill): ");
+            string? desc = Console.ReadLine();
+
+            Console.WriteLine("\nSelect Category:");
+            Console.WriteLine("1 - Food & Drinks");
+            Console.WriteLine("2 - Bills & Utilities");
+            Console.WriteLine("3 - Transportation");
+            Console.WriteLine("4 - Entertainment / Others");
+            Console.Write("Category number: ");
+
+            string category = ExpenseManager.MapCategoryChoice(Console.ReadLine());
+
+            double amount = 0;
+            while (true)
+            {
+                Console.Write("Enter cost (PHP): ");
+                if (double.TryParse(Console.ReadLine(), out amount) && amount > 0)
+                {
+                    break;
+                }
+                Console.WriteLine("Please enter a valid positive number.");
+            }
+
+            if (!manager.TryAddExpense(desc, category, amount, out string error))
+            {
+                Console.WriteLine($"\n{error}");
+            }
+            else
+            {
+                Console.WriteLine("\nExpense added! Press Enter to return to menu...");
+            }
+
+            Console.ReadLine();
+        }
+
+        static void ViewAllExpenses(ExpenseManager manager, double totalSpent)
+        {
+            Console.WriteLine("\n--- EXPENSE HISTORY ---");
+            var expenses = manager.Expenses;
+
+            if (expenses.Count == 0)
+            {
+                Console.WriteLine("No expenses recorded yet.");
+            }
+            else
+            {
+                for (int i = 0; i < expenses.Count; i++)
+                {
+                    var item = expenses[i];
+                    Console.WriteLine($"{i + 1}. [{item.Category}] {item.Description} - PHP {item.Amount:N2}");
+                }
+                Console.WriteLine("-----------------------------------------");
+                Console.WriteLine($"Total Spent: PHP {totalSpent:N2}");
+            }
+
+            Console.WriteLine("\nPress Enter to return to menu...");
+            Console.ReadLine();
+        }
+
+        static void ViewCategorySummary(ExpenseManager manager)
+        {
+            Console.WriteLine("\n--- SPENDING BY CATEGORY ---");
+            var summary = manager.GetCategorySummary();
+
+            foreach (string cat in ExpenseManager.Categories)
+            {
+                double catTotal = summary.TryGetValue(cat, out double val) ? val : 0;
+                Console.WriteLine($"{cat}: PHP {catTotal:N2}");
+            }
+
+            Console.WriteLine("\nPress Enter to return to menu...");
+            Console.ReadLine();
         }
     }
 }

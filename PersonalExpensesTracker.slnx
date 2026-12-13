@@ -1,3 +1,6 @@
 <Solution>
+  <Project Path="ExpenseTrackerUI/ExpenseTrackerUI.csproj" />
+  <Project Path="PersonalExpensesBusinessLogic/PersonalExpensesBusinessLogic.csproj" />
+  <Project Path="PersonalExpensesDataLayer/PersonalExpensesDataLayer.csproj" />
   <Project Path="PersonalExpensesTracker.csproj" />
 </Solution>
