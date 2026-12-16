@@ -1,22 +1,92 @@
+using PersonalExpensesBusinessLogic;
+using PersonalExpensesDataLayer;
+
 namespace ExpenseTrackerUI
 {
     public partial class Form1 : Form
     {
         private double totalBudget = 0;
+        private readonly List<Expense> _expenses = new List<Expense>();
+        private readonly ExpenseTrackerService _service = new ExpenseTrackerService();
+        private string? _currentFilePath = null;
+        private bool _isDirty = false;
+        private readonly string _baseTitle;
+
         public Form1()
         {
             InitializeComponent();
+            _baseTitle = string.IsNullOrWhiteSpace(Text) ? "Personal Expense Tracker" : Text;
             SetupGrid();
             if (cmbCategory.Items.Count > 0)
                 cmbCategory.SelectedIndex = 0;
+            if (cmbPayment.Items.Count > 0)
+                cmbPayment.SelectedIndex = 0;
+
+            InitializeToolbarAndFilters();
         }
 
         private void SetupGrid()
         {
+            dgvExpenses.Columns.Add("Date", "Date");
             dgvExpenses.Columns.Add("Description", "Description");
             dgvExpenses.Columns.Add("Category", "Category");
-            dgvExpenses.Columns.Add("Amount", "Amount (PHP)");
+            dgvExpenses.Columns.Add("Amount", "Amount");
+            dgvExpenses.Columns.Add("Payment", "Payment");
+            dgvExpenses.Columns.Add("Recurring", "Recurring");
             dgvExpenses.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        }
+
+        private void InitializeToolbarAndFilters()
+        {
+            dtpExpenseDate.Value = DateTime.Today;
+
+            cboFilterCategory.Items.Clear();
+            cboFilterCategory.Items.Add("All");
+            cboFilterCategory.Items.AddRange(ExpenseTrackerService.Categories);
+            cboFilterCategory.SelectedIndex = 0;
+
+            dtpFrom.Value = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            dtpTo.Value = DateTime.Today;
+            dtpFrom.Enabled = false;
+            dtpTo.Enabled = false;
+
+            mnuNew.Click += NewFile;
+            mnuOpen.Click += OpenFile;
+            mnuSave.Click += SaveFile;
+            mnuExit.Click += (s, e) => Close();
+
+            mnuEdit.Click += EditExpenseDialog;
+            mnuDelete.Click += DeleteExpenseWithConfirm;
+            mnuAbout.Click += ShowAbout;
+
+            tsbEdit.Click += EditExpenseDialog;
+            tsbDelete.Click += DeleteExpenseWithConfirm;
+
+            cboFilterCategory.SelectedIndexChanged += (s, e) => RefreshGrid();
+            txtSearch.TextChanged += (s, e) => RefreshGrid();
+            chkDateRange.CheckedChanged += (s, e) =>
+            {
+                dtpFrom.Enabled = chkDateRange.Checked;
+                dtpTo.Enabled = chkDateRange.Checked;
+                RefreshGrid();
+            };
+            dtpFrom.ValueChanged += (s, e) => { if (chkDateRange.Checked) RefreshGrid(); };
+            dtpTo.ValueChanged += (s, e) => { if (chkDateRange.Checked) RefreshGrid(); };
+
+            dgvExpenses.CellDoubleClick += (s, e) =>
+            {
+                if (e.RowIndex >= 0) EditExpenseDialog(s, EventArgs.Empty);
+            };
+
+            tmrClock.Interval = 1000;
+            tmrClock.Tick += tmrClock_Tick;
+            tmrClock.Start();
+
+            UpdateClock();
+            UpdateTitle();
+            RefreshGrid();
+            UpdateDashboard();
+            tslStatus.Text = "Ready";
         }
 
         private void btnSetBudget_Click(object sender, EventArgs e)
@@ -24,7 +94,9 @@ namespace ExpenseTrackerUI
             if (double.TryParse(txtBudget.Text, out double budget) && budget > 0)
             {
                 totalBudget = budget;
+                MarkDirty();
                 UpdateDashboard();
+                tslStatus.Text = "Budget updated.";
             }
             else
             {
@@ -32,10 +104,11 @@ namespace ExpenseTrackerUI
             }
         }
 
-        private void btnAddExpense_Click(object sender, EventArgs e )
+        private void btnAddExpense_Click(object sender, EventArgs e)
         {
             string desc = txtDescription.Text.Trim();
             string category = cmbCategory.SelectedItem?.ToString() ?? "Others";
+            string payment = cmbPayment.SelectedItem?.ToString() ?? "Cash";
 
             if (string.IsNullOrEmpty(desc))
             {
@@ -49,21 +122,40 @@ namespace ExpenseTrackerUI
                 return;
             }
 
-            dgvExpenses.Rows.Add(desc, category, amount.ToString("N2"));
+            var expense = new Expense
+            {
+                Id = GetNextId(),
+                Date = dtpExpenseDate.Value.Date,
+                Description = desc,
+                Category = category,
+                Amount = amount,
+                Payment = payment,
+                Recurring = chkExpenseRecurring.Checked
+            };
+
+            _expenses.Add(expense);
 
             txtDescription.Clear();
             txtAmount.Clear();
+            chkExpenseRecurring.Checked = false;
             txtDescription.Focus();
 
+            MarkDirty();
+            RefreshGrid();
             UpdateDashboard();
+            tslStatus.Text = "Expense added.";
         }
 
         private void btnDelete_Click(object sender, EventArgs e)
         {
-            if (dgvExpenses.SelectedRows.Count > 0)
+            Expense? selected = GetSelectedExpense();
+            if (selected != null)
             {
-                dgvExpenses.Rows.RemoveAt(dgvExpenses.SelectedRows[0].Index);
+                _expenses.Remove(selected);
+                MarkDirty();
+                RefreshGrid();
                 UpdateDashboard();
+                tslStatus.Text = "Expense deleted.";
             }
             else
             {
@@ -80,31 +172,31 @@ namespace ExpenseTrackerUI
             double entertainmentTotal = 0;
             double othersTotal = 0;
 
-            foreach (DataGridViewRow row in dgvExpenses.Rows)
+            foreach (Expense item in _expenses)
             {
-                string cat = row.Cells["Category"].Value?.ToString() ?? "Others";
-                if (double.TryParse(row.Cells["Amount"].Value?.ToString(), out double amt))
-                {
-                    totalSpent += amt;
+                string cat = item.Category?.Trim() ?? "Others";
+                double amt = item.Amount;
+                totalSpent += amt;
 
-                    switch (cat)
-                    {
-                        case "Food and Drinks":
-                            foodTotal += amt;
-                            break;
-                        case "Bills and Utilities":
-                            billsTotal += amt;
-                            break;
-                        case "Transportation":
-                            transportTotal += amt;
-                            break;
-                        case "Entertainment":
-                            entertainmentTotal += amt;
-                            break;  
-                        default:
-                            othersTotal += amt;
-                            break;
-                    }
+                switch (cat)
+                {
+                    case "Food & Drinks":
+                    case "Food and Drinks":
+                        foodTotal += amt;
+                        break;
+                    case "Bills & Utilities":
+                    case "Bills and Utilities":
+                        billsTotal += amt;
+                        break;
+                    case "Transportation":
+                        transportTotal += amt;
+                        break;
+                    case "Entertainment":
+                        entertainmentTotal += amt;
+                        break;
+                    default:
+                        othersTotal += amt;
+                        break;
                 }
             }
 
@@ -120,6 +212,270 @@ namespace ExpenseTrackerUI
             lblTransportTotal.Text = $"Transportation: PHP {transportTotal:N2}";
             lblEntertainmentTotal.Text = $"Entertainment: PHP {entertainmentTotal:N2}";
             lblOthersTotal.Text = $"Others: PHP {othersTotal:N2}";
+        }
+
+        private void RefreshGrid()
+        {
+            string selectedCategory = cboFilterCategory.SelectedItem?.ToString() ?? "All";
+            string searchTerm = txtSearch.Text;
+
+            List<Expense> shown = _service.FilterExpenses(
+                _expenses,
+                selectedCategory,
+                searchTerm,
+                chkDateRange.Checked,
+                dtpFrom.Value.Date,
+                dtpTo.Value.Date);
+
+            dgvExpenses.Rows.Clear();
+            double shownTotal = 0;
+
+            foreach (Expense item in shown)
+            {
+                int rowIndex = dgvExpenses.Rows.Add(
+                    item.Date.ToString("MM/dd/yyyy"),
+                    item.Description,
+                    item.Category,
+                    item.Amount.ToString("N2"),
+                    item.Payment,
+                    item.Recurring ? "Yes" : "No");
+
+                dgvExpenses.Rows[rowIndex].Tag = item;
+                shownTotal += item.Amount;
+            }
+
+            lblDisplayedTotal.Text = $"Displayed: {shown.Count} | Total: PHP {shownTotal:N2}";
+            tslRecords.Text = $"Records: {_expenses.Count}";
+        }
+
+        private void EditExpenseDialog(object? sender, EventArgs e)
+        {
+            Expense? selected = GetSelectedExpense();
+            if (selected == null)
+            {
+                MessageBox.Show("Select an expense to edit.", "Edit", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var dialog = new EditExpenseForm(selected);
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+            MarkDirty();
+            RefreshGrid();
+            UpdateDashboard();
+            tslStatus.Text = "Expense updated.";
+        }
+
+        private void DeleteExpenseWithConfirm(object? sender, EventArgs e)
+        {
+            Expense? selected = GetSelectedExpense();
+            if (selected == null)
+            {
+                MessageBox.Show("Select an expense to delete.", "Delete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            DialogResult answer = MessageBox.Show(
+                $"Delete \"{selected.Description}\"?",
+                "Confirm Delete",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (answer != DialogResult.Yes) return;
+
+            _expenses.Remove(selected);
+            MarkDirty();
+            RefreshGrid();
+            UpdateDashboard();
+            tslStatus.Text = "Expense deleted.";
+        }
+
+        private void NewFile(object? sender, EventArgs e)
+        {
+            if (!ConfirmSaveIfDirty()) return;
+
+            _expenses.Clear();
+            totalBudget = 0;
+            txtBudget.Clear();
+            txtDescription.Clear();
+            txtAmount.Clear();
+            dtpExpenseDate.Value = DateTime.Today;
+            if (cmbPayment.Items.Count > 0) cmbPayment.SelectedIndex = 0;
+            chkExpenseRecurring.Checked = false;
+            txtSearch.Clear();
+            cboFilterCategory.SelectedIndex = 0;
+            chkDateRange.Checked = false;
+            _currentFilePath = null;
+            _isDirty = false;
+
+            RefreshGrid();
+            UpdateDashboard();
+            UpdateTitle();
+            tslStatus.Text = "New file created.";
+        }
+
+        private void OpenFile(object? sender, EventArgs e)
+        {
+            if (!ConfirmSaveIfDirty()) return;
+
+            using OpenFileDialog dialog = new OpenFileDialog
+            {
+                Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*"
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+            try
+            {
+                ExpenseDocument loaded = _service.LoadDocument(dialog.FileName);
+                _expenses.Clear();
+                _expenses.AddRange(loaded.Expenses);
+                totalBudget = loaded.Budget;
+                txtBudget.Text = totalBudget > 0 ? totalBudget.ToString("0.##") : string.Empty;
+
+                _currentFilePath = dialog.FileName;
+                _isDirty = false;
+
+                RefreshGrid();
+                UpdateDashboard();
+                UpdateTitle();
+                tslStatus.Text = $"Opened {loaded.Expenses.Count} record(s) from {Path.GetFileName(dialog.FileName)}.";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Could not open the file.\n" + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+        }
+
+        private void SaveFile(object? sender, EventArgs e)
+        {
+            SaveToCurrent();
+        }
+
+        private bool SaveToCurrent()
+        {
+            if (_currentFilePath == null)
+            {
+                return SaveAs();
+            }
+
+            return WriteFile(_currentFilePath);
+        }
+
+        private bool SaveAs()
+        {
+            using SaveFileDialog dialog = new SaveFileDialog
+            {
+                Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*",
+                FileName = "expenses.json"
+            };
+
+            if (dialog.ShowDialog(this) != DialogResult.OK) return false;
+
+            return WriteFile(dialog.FileName);
+        }
+
+        private bool WriteFile(string path)
+        {
+            try
+            {
+                var doc = new ExpenseDocument
+                {
+                    Budget = totalBudget,
+                    Expenses = new List<Expense>(_expenses)
+                };
+
+                _service.SaveDocument(path, doc);
+
+                _currentFilePath = path;
+                _isDirty = false;
+                UpdateTitle();
+                tslStatus.Text = $"Saved {_expenses.Count} record(s) to {Path.GetFileName(path)}.";
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Could not save the file.\n" + ex.Message,
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                return false;
+            }
+        }
+
+        private bool ConfirmSaveIfDirty()
+        {
+            if (!_isDirty) return true;
+
+            DialogResult answer = MessageBox.Show(
+                "You have unsaved changes. Save them first?",
+                "Unsaved Changes",
+                MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Warning);
+
+            if (answer == DialogResult.Yes) return SaveToCurrent();
+            if (answer == DialogResult.No) return true;
+            return false;
+        }
+
+        private void Form1_FormClosing(object? sender, FormClosingEventArgs e)
+        {
+            if (!ConfirmSaveIfDirty())
+            {
+                e.Cancel = true;
+            }
+        }
+
+        private void ShowAbout(object? sender, EventArgs e)
+        {
+            MessageBox.Show(
+                "Personal Expense Tracker\nSave and load your expenses in JSON format.",
+                "About",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
+
+        private Expense? GetSelectedExpense()
+        {
+            DataGridViewRow? row = dgvExpenses.SelectedRows.Count > 0
+                ? dgvExpenses.SelectedRows[0]
+                : dgvExpenses.CurrentRow;
+
+            return row?.Tag as Expense;
+        }
+
+        private int GetNextId()
+        {
+            return _expenses.Count == 0 ? 1 : _expenses.Max(x => x.Id) + 1;
+        }
+
+        private void MarkDirty()
+        {
+            _isDirty = true;
+            UpdateTitle();
+        }
+
+        private void UpdateTitle()
+        {
+            string dirty = _isDirty ? "*" : string.Empty;
+            Text = _currentFilePath == null
+                ? $"{_baseTitle}{dirty}"
+                : $"{_baseTitle} - {Path.GetFileName(_currentFilePath)}{dirty}";
+        }
+
+        private void tmrClock_Tick(object? sender, EventArgs e)
+        {
+            UpdateClock();
+        }
+
+        private void UpdateClock()
+        {
+            tslClock.Text = DateTime.Now.ToString("MMM dd, yyyy  hh:mm:ss tt");
         }
     }
 }
