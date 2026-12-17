@@ -12,6 +12,7 @@ namespace InteractiveExpenseTracker
             "Bills & Utilities",
             "Transportation",
             "Entertainment",
+            "Gadgets",
             "Others"
         };
 

@@ -64,6 +64,7 @@
             label1 = new Label();
             groupBox3 = new GroupBox();
             lblOthersTotal = new Label();
+            lblGadgetsTotal = new Label();
             lblEntertainmentTotal = new Label();
             lblTransportTotal = new Label();
             lblBillsTotal = new Label();
@@ -246,7 +247,7 @@
             btnSetBudget.Name = "btnSetBudget";
             btnSetBudget.Size = new Size(112, 29);
             btnSetBudget.TabIndex = 0;
-            btnSetBudget.Text = "Set Budget";
+            btnSetBudget.Text = "Add Budget";
             btnSetBudget.UseVisualStyleBackColor = true;
             btnSetBudget.Click += btnSetBudget_Click;
             // 
@@ -338,7 +339,7 @@
             // 
             cmbCategory.DropDownStyle = ComboBoxStyle.DropDownList;
             cmbCategory.FormattingEnabled = true;
-            cmbCategory.Items.AddRange(new object[] { "Food & Drinks", "Bills & Utilities", "Transportation", "Entertainment", "Others" });
+            cmbCategory.Items.AddRange(new object[] { "Food & Drinks", "Bills & Utilities", "Transportation", "Entertainment", "Gadgets", "Others" });
             cmbCategory.Location = new Point(111, 60);
             cmbCategory.Name = "cmbCategory";
             cmbCategory.Size = new Size(288, 28);
@@ -381,6 +382,7 @@
             // groupBox3
             // 
             groupBox3.Controls.Add(lblOthersTotal);
+            groupBox3.Controls.Add(lblGadgetsTotal);
             groupBox3.Controls.Add(lblEntertainmentTotal);
             groupBox3.Controls.Add(lblTransportTotal);
             groupBox3.Controls.Add(lblBillsTotal);
@@ -396,17 +398,27 @@
             // 
             lblOthersTotal.AutoSize = true;
             lblOthersTotal.Font = new Font("Segoe UI", 10.2F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            lblOthersTotal.Location = new Point(25, 198);
+            lblOthersTotal.Location = new Point(25, 200);
             lblOthersTotal.Name = "lblOthersTotal";
             lblOthersTotal.Size = new Size(138, 23);
-            lblOthersTotal.TabIndex = 4;
+            lblOthersTotal.TabIndex = 5;
             lblOthersTotal.Text = "Others: PHP 0.00";
+            // 
+            // lblGadgetsTotal
+            // 
+            lblGadgetsTotal.AutoSize = true;
+            lblGadgetsTotal.Font = new Font("Segoe UI", 10.2F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            lblGadgetsTotal.Location = new Point(25, 166);
+            lblGadgetsTotal.Name = "lblGadgetsTotal";
+            lblGadgetsTotal.Size = new Size(148, 23);
+            lblGadgetsTotal.TabIndex = 4;
+            lblGadgetsTotal.Text = "Gadgets: PHP 0.00";
             // 
             // lblEntertainmentTotal
             // 
             lblEntertainmentTotal.AutoSize = true;
             lblEntertainmentTotal.Font = new Font("Segoe UI", 10.2F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            lblEntertainmentTotal.Location = new Point(25, 158);
+            lblEntertainmentTotal.Location = new Point(25, 132);
             lblEntertainmentTotal.Name = "lblEntertainmentTotal";
             lblEntertainmentTotal.Size = new Size(196, 23);
             lblEntertainmentTotal.TabIndex = 3;
@@ -416,7 +428,7 @@
             // 
             lblTransportTotal.AutoSize = true;
             lblTransportTotal.Font = new Font("Segoe UI", 10.2F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            lblTransportTotal.Location = new Point(25, 118);
+            lblTransportTotal.Location = new Point(25, 98);
             lblTransportTotal.Name = "lblTransportTotal";
             lblTransportTotal.Size = new Size(198, 23);
             lblTransportTotal.TabIndex = 2;
@@ -426,7 +438,7 @@
             // 
             lblBillsTotal.AutoSize = true;
             lblBillsTotal.Font = new Font("Segoe UI", 10.2F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            lblBillsTotal.Location = new Point(25, 78);
+            lblBillsTotal.Location = new Point(25, 64);
             lblBillsTotal.Name = "lblBillsTotal";
             lblBillsTotal.Size = new Size(211, 23);
             lblBillsTotal.TabIndex = 1;
@@ -436,7 +448,7 @@
             // 
             lblFoodTotal.AutoSize = true;
             lblFoodTotal.Font = new Font("Segoe UI", 10.2F, FontStyle.Regular, GraphicsUnit.Point, 0);
-            lblFoodTotal.Location = new Point(25, 38);
+            lblFoodTotal.Location = new Point(25, 30);
             lblFoodTotal.Name = "lblFoodTotal";
             lblFoodTotal.Size = new Size(211, 23);
             lblFoodTotal.TabIndex = 0;
@@ -683,6 +695,7 @@
         private Label lblBillsTotal;
         private Label lblFoodTotal;
         private Label lblEntertainmentTotal;
+        private Label lblGadgetsTotal;
         private Label label4;
         private Label lblFilterCategory;
         private ComboBox cboFilterCategory;

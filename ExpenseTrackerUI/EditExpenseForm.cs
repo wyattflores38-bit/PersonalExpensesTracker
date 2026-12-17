@@ -6,11 +6,13 @@ namespace ExpenseTrackerUI
     public partial class EditExpenseForm : Form
     {
         private readonly Expense _expense;
+        private readonly double? _maxAllowedAmount;
 
-        public EditExpenseForm(Expense existing)
+        public EditExpenseForm(Expense existing, double? maxAllowedAmount = null)
         {
             InitializeComponent();
             _expense = existing ?? throw new ArgumentNullException(nameof(existing));
+            _maxAllowedAmount = maxAllowedAmount;
 
             cboCategory.Items.AddRange(ExpenseTrackerService.Categories);
             cboPayment.Items.AddRange(ExpenseTrackerService.PaymentMethods);
@@ -70,6 +72,16 @@ namespace ExpenseTrackerUI
             if (!double.TryParse(txtAmount.Text, out double amount) || double.IsNaN(amount) || double.IsInfinity(amount) || amount <= 0)
             {
                 errorProvider.SetError(txtAmount, "Please enter a valid positive amount.");
+                ok = false;
+            }
+            else if (_maxAllowedAmount.HasValue && amount > _maxAllowedAmount.Value + 0.000001)
+            {
+                errorProvider.SetError(txtAmount, $"Exceeds available budget (max PHP {_maxAllowedAmount.Value:N2}).");
+                MessageBox.Show(
+                    $"Not enough budget! Maximum allowed amount for this expense is PHP {_maxAllowedAmount.Value:N2}.",
+                    "Insufficient Budget",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
                 ok = false;
             }
 

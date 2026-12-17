@@ -91,12 +91,13 @@ namespace ExpenseTrackerUI
 
         private void btnSetBudget_Click(object sender, EventArgs e)
         {
-            if (double.TryParse(txtBudget.Text, out double budget) && budget > 0)
+            if (double.TryParse(txtBudget.Text, out double budget) && !double.IsNaN(budget) && !double.IsInfinity(budget) && budget > 0)
             {
-                totalBudget = budget;
+                totalBudget += budget;
+                txtBudget.Clear();
                 MarkDirty();
                 UpdateDashboard();
-                tslStatus.Text = "Budget updated.";
+                tslStatus.Text = $"Added PHP {budget:N2} to budget.";
             }
             else
             {
@@ -116,9 +117,32 @@ namespace ExpenseTrackerUI
                 return;
             }
 
-            if (!double.TryParse(txtAmount.Text, out double amount) || amount <= 0)
+            if (!double.TryParse(txtAmount.Text, out double amount) || double.IsNaN(amount) || double.IsInfinity(amount) || amount <= 0)
             {
                 MessageBox.Show("Please enter a valid positive amount.", "Invalid Amount", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (totalBudget <= 0)
+            {
+                MessageBox.Show(
+                    "Please set your budget first before adding an expense.",
+                    "No Budget Set",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                txtBudget.Focus();
+                return;
+            }
+
+            double remaining = GetRemainingBudget();
+            if (amount > remaining + 0.000001)
+            {
+                MessageBox.Show(
+                    $"Not enough budget! Remaining budget is PHP {remaining:N2}, but this expense costs PHP {amount:N2}.",
+                    "Insufficient Budget",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                txtAmount.Focus();
                 return;
             }
 
@@ -170,6 +194,7 @@ namespace ExpenseTrackerUI
             double billsTotal = 0;
             double transportTotal = 0;
             double entertainmentTotal = 0;
+            double gadgetsTotal = 0;
             double othersTotal = 0;
 
             foreach (Expense item in _expenses)
@@ -194,23 +219,27 @@ namespace ExpenseTrackerUI
                     case "Entertainment":
                         entertainmentTotal += amt;
                         break;
+                    case "Gadgets":
+                        gadgetsTotal += amt;
+                        break;
                     default:
                         othersTotal += amt;
                         break;
                 }
             }
 
-            double remaining = totalBudget - totalSpent;
+            double remaining = Math.Max(0, totalBudget - totalSpent);
 
             lblBudget.Text = $"Budget: PHP {totalBudget:N2}";
             lblTotalSpent.Text = $"Total Spent: PHP {totalSpent:N2}";
             lblRemaining.Text = $"Remaining: PHP {remaining:N2}";
-            lblRemaining.ForeColor = remaining < 0 ? Color.Red : Color.DarkGreen;
+            lblRemaining.ForeColor = Color.DarkGreen;
 
             lblFoodTotal.Text = $"Food and Drinks: PHP {foodTotal:N2}";
             lblBillsTotal.Text = $"Bills and Utilities: PHP {billsTotal:N2}";
             lblTransportTotal.Text = $"Transportation: PHP {transportTotal:N2}";
             lblEntertainmentTotal.Text = $"Entertainment: PHP {entertainmentTotal:N2}";
+            lblGadgetsTotal.Text = $"Gadgets: PHP {gadgetsTotal:N2}";
             lblOthersTotal.Text = $"Others: PHP {othersTotal:N2}";
         }
 
@@ -257,7 +286,8 @@ namespace ExpenseTrackerUI
                 return;
             }
 
-            using var dialog = new EditExpenseForm(selected);
+            double maxAllowedAmount = Math.Max(0, GetRemainingBudget() + selected.Amount);
+            using var dialog = new EditExpenseForm(selected, maxAllowedAmount);
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
             MarkDirty();
@@ -447,6 +477,11 @@ namespace ExpenseTrackerUI
                 : dgvExpenses.CurrentRow;
 
             return row?.Tag as Expense;
+        }
+
+        private double GetRemainingBudget()
+        {
+            return totalBudget - _expenses.Sum(x => x.Amount);
         }
 
         private int GetNextId()
