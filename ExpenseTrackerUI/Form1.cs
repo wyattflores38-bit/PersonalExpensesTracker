@@ -57,7 +57,12 @@ namespace ExpenseTrackerUI
 
             mnuEdit.Click += EditExpenseDialog;
             mnuDelete.Click += DeleteExpenseWithConfirm;
+            mnuReconnectDb.Click += (s, e) => ConnectAndLoadFromDatabase(showFeedback: true);
+            mnuReloadDb.Click += ReloadFromDatabase;
+            mnuDbInfo.Click += ShowDatabaseInfo;
             mnuAbout.Click += ShowAbout;
+
+            Load += Form1_Load;
 
             tsbEdit.Click += EditExpenseDialog;
             tsbDelete.Click += DeleteExpenseWithConfirm;
@@ -89,15 +94,140 @@ namespace ExpenseTrackerUI
             tslStatus.Text = "Ready";
         }
 
+        private void Form1_Load(object? sender, EventArgs e)
+        {
+            if (DesignMode) return;
+            ConnectAndLoadFromDatabase(showFeedback: false);
+        }
+
+        private void ConnectAndLoadFromDatabase(bool showFeedback)
+        {
+            if (_service.TryInitializeDatabase(out string error))
+            {
+                try
+                {
+                    ExpenseDocument doc = _service.LoadFromDatabase();
+                    _expenses.Clear();
+                    _expenses.AddRange(doc.Expenses);
+                    totalBudget = doc.Budget;
+                    _isDirty = false;
+
+                    RefreshGrid();
+                    UpdateDashboard();
+                    UpdateTitle();
+                    tslStatus.Text = $"MySQL connected ({_service.DatabaseName}).";
+
+                    if (showFeedback)
+                    {
+                        MessageBox.Show(
+                            $"Connected to MySQL database \"{_service.DatabaseName}\" and loaded {_expenses.Count} record(s).",
+                            "MySQL Connected",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Information);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    tslStatus.Text = "MySQL load failed.";
+                    if (showFeedback)
+                    {
+                        MessageBox.Show("Connected to MySQL, but failed to load data:\n" + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
+            }
+            else
+            {
+                tslStatus.Text = "MySQL offline (Start MySQL in XAMPP; JSON still available).";
+                if (showFeedback)
+                {
+                    MessageBox.Show(
+                        "Could not connect to MySQL.\n\nMake sure MySQL is started in XAMPP (or MySQL Server is running on localhost:3306).\n\nDetails:\n" + error,
+                        "MySQL Offline",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
+            }
+        }
+
+        private void ReloadFromDatabase(object? sender, EventArgs e)
+        {
+            if (!_service.IsDatabaseConnected)
+            {
+                ConnectAndLoadFromDatabase(showFeedback: true);
+                return;
+            }
+
+            try
+            {
+                ExpenseDocument doc = _service.LoadFromDatabase();
+                _expenses.Clear();
+                _expenses.AddRange(doc.Expenses);
+                totalBudget = doc.Budget;
+                _isDirty = false;
+
+                RefreshGrid();
+                UpdateDashboard();
+                UpdateTitle();
+                tslStatus.Text = $"Reloaded {_expenses.Count} record(s) from MySQL.";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not reload from MySQL:\n" + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void ShowDatabaseInfo(object? sender, EventArgs e)
+        {
+            DatabaseSettings settings = DatabaseConfig.LoadSettings();
+            string status = _service.IsDatabaseConnected ? "Connected" : "Offline";
+            string details =
+                $"Status: {status}\n" +
+                $"Server: {settings.Server}:{settings.Port}\n" +
+                $"Database: {settings.Database}\n" +
+                $"User: {settings.UserId}\n\n" +
+                "To run with XAMPP:\n" +
+                "1. Open XAMPP Control Panel\n" +
+                "2. Click Start on MySQL\n" +
+                "3. Click Database -> Reconnect MySQL";
+
+            MessageBox.Show(details, "MySQL Connection Info", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private bool TrySyncToDatabase(Action dbAction)
+        {
+            if (!_service.IsDatabaseConnected) return true;
+
+            try
+            {
+                dbAction();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Database operation failed:\n" + ex.Message,
+                    "MySQL Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+                tslStatus.Text = "MySQL error (check XAMPP).";
+                return false;
+            }
+        }
+
         private void btnSetBudget_Click(object sender, EventArgs e)
         {
             if (double.TryParse(txtBudget.Text, out double budget) && !double.IsNaN(budget) && !double.IsInfinity(budget) && budget > 0)
             {
-                totalBudget += budget;
+                double newTotalBudget = totalBudget + budget;
+                if (!TrySyncToDatabase(() => _service.SaveBudgetToDatabase(newTotalBudget))) return;
+
+                totalBudget = newTotalBudget;
                 txtBudget.Clear();
                 MarkDirty();
                 UpdateDashboard();
-                tslStatus.Text = $"Added PHP {budget:N2} to budget.";
+                tslStatus.Text = _service.IsDatabaseConnected
+                    ? $"Added PHP {budget:N2} to budget (saved to MySQL)."
+                    : $"Added PHP {budget:N2} to budget.";
             }
             else
             {
@@ -157,6 +287,8 @@ namespace ExpenseTrackerUI
                 Recurring = chkExpenseRecurring.Checked
             };
 
+            if (!TrySyncToDatabase(() => _service.AddExpenseToDatabase(expense))) return;
+
             _expenses.Add(expense);
 
             txtDescription.Clear();
@@ -167,7 +299,9 @@ namespace ExpenseTrackerUI
             MarkDirty();
             RefreshGrid();
             UpdateDashboard();
-            tslStatus.Text = "Expense added.";
+            tslStatus.Text = _service.IsDatabaseConnected
+                ? "Expense added (saved to MySQL)."
+                : "Expense added.";
         }
 
         private void btnDelete_Click(object sender, EventArgs e)
@@ -175,11 +309,15 @@ namespace ExpenseTrackerUI
             Expense? selected = GetSelectedExpense();
             if (selected != null)
             {
+                if (!TrySyncToDatabase(() => _service.DeleteExpenseFromDatabase(selected.Id))) return;
+
                 _expenses.Remove(selected);
                 MarkDirty();
                 RefreshGrid();
                 UpdateDashboard();
-                tslStatus.Text = "Expense deleted.";
+                tslStatus.Text = _service.IsDatabaseConnected
+                    ? "Expense deleted (synced to MySQL)."
+                    : "Expense deleted.";
             }
             else
             {
@@ -290,10 +428,14 @@ namespace ExpenseTrackerUI
             using var dialog = new EditExpenseForm(selected, maxAllowedAmount);
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
+            if (!TrySyncToDatabase(() => _service.UpdateExpenseInDatabase(selected))) return;
+
             MarkDirty();
             RefreshGrid();
             UpdateDashboard();
-            tslStatus.Text = "Expense updated.";
+            tslStatus.Text = _service.IsDatabaseConnected
+                ? "Expense updated (saved to MySQL)."
+                : "Expense updated.";
         }
 
         private void DeleteExpenseWithConfirm(object? sender, EventArgs e)
@@ -313,16 +455,32 @@ namespace ExpenseTrackerUI
 
             if (answer != DialogResult.Yes) return;
 
+            if (!TrySyncToDatabase(() => _service.DeleteExpenseFromDatabase(selected.Id))) return;
+
             _expenses.Remove(selected);
             MarkDirty();
             RefreshGrid();
             UpdateDashboard();
-            tslStatus.Text = "Expense deleted.";
+            tslStatus.Text = _service.IsDatabaseConnected
+                ? "Expense deleted (synced to MySQL)."
+                : "Expense deleted.";
         }
 
         private void NewFile(object? sender, EventArgs e)
         {
             if (!ConfirmSaveIfDirty()) return;
+
+            if (_service.IsDatabaseConnected && (_expenses.Count > 0 || totalBudget > 0))
+            {
+                DialogResult confirmClear = MessageBox.Show(
+                    "Start fresh? This will also clear your current budget and expenses in MySQL.",
+                    "Confirm Clear",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning);
+                if (confirmClear != DialogResult.Yes) return;
+            }
+
+            if (!TrySyncToDatabase(() => _service.SyncDocumentToDatabase(new ExpenseDocument()))) return;
 
             _expenses.Clear();
             totalBudget = 0;
@@ -341,7 +499,9 @@ namespace ExpenseTrackerUI
             RefreshGrid();
             UpdateDashboard();
             UpdateTitle();
-            tslStatus.Text = "New file created.";
+            tslStatus.Text = _service.IsDatabaseConnected
+                ? "Cleared MySQL data and started fresh."
+                : "New file created.";
         }
 
         private void OpenFile(object? sender, EventArgs e)
@@ -358,10 +518,12 @@ namespace ExpenseTrackerUI
             try
             {
                 ExpenseDocument loaded = _service.LoadDocument(dialog.FileName);
+                if (!TrySyncToDatabase(() => _service.SyncDocumentToDatabase(loaded))) return;
+
                 _expenses.Clear();
                 _expenses.AddRange(loaded.Expenses);
                 totalBudget = loaded.Budget;
-                txtBudget.Text = totalBudget > 0 ? totalBudget.ToString("0.##") : string.Empty;
+                txtBudget.Clear();
 
                 _currentFilePath = dialog.FileName;
                 _isDirty = false;
@@ -369,7 +531,9 @@ namespace ExpenseTrackerUI
                 RefreshGrid();
                 UpdateDashboard();
                 UpdateTitle();
-                tslStatus.Text = $"Opened {loaded.Expenses.Count} record(s) from {Path.GetFileName(dialog.FileName)}.";
+                tslStatus.Text = _service.IsDatabaseConnected
+                    ? $"Imported {loaded.Expenses.Count} record(s) from {Path.GetFileName(dialog.FileName)} into MySQL."
+                    : $"Opened {loaded.Expenses.Count} record(s) from {Path.GetFileName(dialog.FileName)}.";
             }
             catch (Exception ex)
             {
@@ -491,7 +655,10 @@ namespace ExpenseTrackerUI
 
         private void MarkDirty()
         {
-            _isDirty = true;
+            if (!_service.IsDatabaseConnected || _currentFilePath != null)
+            {
+                _isDirty = true;
+            }
             UpdateTitle();
         }
 

@@ -39,6 +39,10 @@
             mnuExpense = new ToolStripMenuItem();
             mnuEdit = new ToolStripMenuItem();
             mnuDelete = new ToolStripMenuItem();
+            mnuDatabase = new ToolStripMenuItem();
+            mnuReconnectDb = new ToolStripMenuItem();
+            mnuReloadDb = new ToolStripMenuItem();
+            mnuDbInfo = new ToolStripMenuItem();
             mnuHelp = new ToolStripMenuItem();
             mnuAbout = new ToolStripMenuItem();
             toolStrip1 = new ToolStrip();
@@ -99,7 +103,7 @@
             // menuStrip1
             // 
             menuStrip1.ImageScalingSize = new Size(20, 20);
-            menuStrip1.Items.AddRange(new ToolStripItem[] { mnuFile, mnuExpense, mnuHelp });
+            menuStrip1.Items.AddRange(new ToolStripItem[] { mnuFile, mnuExpense, mnuDatabase, mnuHelp });
             menuStrip1.Location = new Point(0, 0);
             menuStrip1.Name = "menuStrip1";
             menuStrip1.Size = new Size(900, 28);
@@ -163,6 +167,31 @@
             mnuDelete.Name = "mnuDelete";
             mnuDelete.Size = new Size(136, 26);
             mnuDelete.Text = "Delete";
+            // 
+            // mnuDatabase
+            // 
+            mnuDatabase.DropDownItems.AddRange(new ToolStripItem[] { mnuReconnectDb, mnuReloadDb, mnuDbInfo });
+            mnuDatabase.Name = "mnuDatabase";
+            mnuDatabase.Size = new Size(85, 24);
+            mnuDatabase.Text = "Database";
+            // 
+            // mnuReconnectDb
+            // 
+            mnuReconnectDb.Name = "mnuReconnectDb";
+            mnuReconnectDb.Size = new Size(216, 26);
+            mnuReconnectDb.Text = "Reconnect MySQL";
+            // 
+            // mnuReloadDb
+            // 
+            mnuReloadDb.Name = "mnuReloadDb";
+            mnuReloadDb.Size = new Size(216, 26);
+            mnuReloadDb.Text = "Reload from MySQL";
+            // 
+            // mnuDbInfo
+            // 
+            mnuDbInfo.Name = "mnuDbInfo";
+            mnuDbInfo.Size = new Size(216, 26);
+            mnuDbInfo.Text = "Connection Info";
             // 
             // mnuHelp
             // 
@@ -667,6 +696,10 @@
         private ToolStripMenuItem mnuExpense;
         private ToolStripMenuItem mnuEdit;
         private ToolStripMenuItem mnuDelete;
+        private ToolStripMenuItem mnuDatabase;
+        private ToolStripMenuItem mnuReconnectDb;
+        private ToolStripMenuItem mnuReloadDb;
+        private ToolStripMenuItem mnuDbInfo;
         private ToolStripMenuItem mnuHelp;
         private ToolStripMenuItem mnuAbout;
         private ToolStrip toolStrip1;
