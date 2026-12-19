@@ -10,7 +10,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PersonalExpensesBusinessLogic\PersonalExpensesBusinessLogic.csproj" />
-    <ProjectReference Include="..\PersonalExpensesDataLayer\PersonalExpensesDataLayer.csproj" />
   </ItemGroup>
 
 </Project>

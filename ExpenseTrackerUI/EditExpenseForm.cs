@@ -1,18 +1,17 @@
 using PersonalExpensesBusinessLogic;
-using PersonalExpensesDataLayer;
 
 namespace ExpenseTrackerUI
 {
     public partial class EditExpenseForm : Form
     {
-        private readonly Expense _expense;
-        private readonly double? _maxAllowedAmount;
+        private readonly ExpenseTrackerService _service;
+        private readonly ExpenseItem _expense;
 
-        public EditExpenseForm(Expense existing, double? maxAllowedAmount = null)
+        public EditExpenseForm(ExpenseTrackerService service, ExpenseItem existing)
         {
             InitializeComponent();
+            _service = service ?? throw new ArgumentNullException(nameof(service));
             _expense = existing ?? throw new ArgumentNullException(nameof(existing));
-            _maxAllowedAmount = maxAllowedAmount;
 
             cboCategory.Items.AddRange(ExpenseTrackerService.Categories);
             cboPayment.Items.AddRange(ExpenseTrackerService.PaymentMethods);
@@ -52,62 +51,55 @@ namespace ExpenseTrackerUI
             txtNotes.Text = existing.Notes;
         }
 
-        private bool ValidateInput()
-        {
-            errorProvider.Clear();
-            bool ok = true;
-
-            if (string.IsNullOrWhiteSpace(txtDescription.Text))
-            {
-                errorProvider.SetError(txtDescription, "Description is required.");
-                ok = false;
-            }
-
-            if (cboCategory.SelectedIndex < 0)
-            {
-                errorProvider.SetError(cboCategory, "Please choose a category.");
-                ok = false;
-            }
-
-            if (!double.TryParse(txtAmount.Text, out double amount) || double.IsNaN(amount) || double.IsInfinity(amount) || amount <= 0)
-            {
-                errorProvider.SetError(txtAmount, "Please enter a valid positive amount.");
-                ok = false;
-            }
-            else if (_maxAllowedAmount.HasValue && amount > _maxAllowedAmount.Value + 0.000001)
-            {
-                errorProvider.SetError(txtAmount, $"Exceeds available budget (max PHP {_maxAllowedAmount.Value:N2}).");
-                MessageBox.Show(
-                    $"Not enough budget! Maximum allowed amount for this expense is PHP {_maxAllowedAmount.Value:N2}.",
-                    "Insufficient Budget",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                ok = false;
-            }
-
-            if (cboPayment.SelectedIndex < 0)
-            {
-                errorProvider.SetError(cboPayment, "Please choose a payment method.");
-                ok = false;
-            }
-
-            return ok;
-        }
-
         private void btnSave_Click(object sender, EventArgs e)
         {
-            if (!ValidateInput()) return;
+            errorProvider.Clear();
 
-            _expense.Date = dtpDate.Value.Date;
-            _expense.Description = txtDescription.Text.Trim();
-            _expense.Category = cboCategory.Text;
-            _expense.Amount = double.Parse(txtAmount.Text);
-            _expense.Payment = cboPayment.Text;
-            _expense.Recurring = chkRecurring.Checked;
-            _expense.Notes = txtNotes.Text.Trim();
+            bool updated = _service.TryUpdateExpense(
+                _expense,
+                dtpDate.Value.Date,
+                txtDescription.Text,
+                cboCategory.SelectedIndex >= 0 ? cboCategory.Text : null,
+                txtAmount.Text,
+                cboPayment.SelectedIndex >= 0 ? cboPayment.Text : null,
+                chkRecurring.Checked,
+                txtNotes.Text,
+                out string errorTitle,
+                out string errorMessage,
+                out string errorField);
+
+            if (!updated)
+            {
+                switch (errorField)
+                {
+                    case "Description":
+                        errorProvider.SetError(txtDescription, errorMessage);
+                        txtDescription.Focus();
+                        break;
+                    case "Category":
+                        errorProvider.SetError(cboCategory, errorMessage);
+                        cboCategory.Focus();
+                        break;
+                    case "Amount":
+                        errorProvider.SetError(txtAmount, errorMessage);
+                        txtAmount.Focus();
+                        break;
+                    case "Payment":
+                        errorProvider.SetError(cboPayment, errorMessage);
+                        cboPayment.Focus();
+                        break;
+                }
+
+                if (errorTitle == "Insufficient Budget" || errorTitle == "MySQL Error")
+                {
+                    MessageBoxIcon icon = errorTitle == "MySQL Error" ? MessageBoxIcon.Error : MessageBoxIcon.Warning;
+                    MessageBox.Show(errorMessage, errorTitle, MessageBoxButtons.OK, icon);
+                }
+
+                return;
+            }
 
             DialogResult = DialogResult.OK;
         }
     }
 }
-

@@ -19,6 +19,10 @@ namespace InteractiveExpenseTracker
         private readonly ExpenseRepository _repository;
         private readonly ExpenseStoreModel _store;
 
+        public ExpenseManager() : this(new ExpenseRepository())
+        {
+        }
+
         public ExpenseManager(ExpenseRepository repository)
         {
             _repository = repository ?? throw new ArgumentNullException(nameof(repository));

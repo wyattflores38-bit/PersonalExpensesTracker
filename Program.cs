@@ -6,8 +6,7 @@ namespace InteractiveExpenseTracker
     {
         static void Main(string[] args)
         {
-            var repository = new ExpenseRepository();
-            var manager = new ExpenseManager(repository);
+            var manager = new ExpenseManager();
 
             Console.WriteLine("=========================================");
             Console.WriteLine("      INTERACTIVE EXPENSE TRACKER        ");
